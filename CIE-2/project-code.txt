@@ -1,0 +1,432 @@
+/* =========================
+   index.html
+   ========================= */
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hands-on Seminar</title>
+  </head>
+  <body class="bg-gray-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+
+
+/* =========================
+   src/index.css
+   ========================= */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Neumorphism custom utilities */
+.neumorphic {
+  background: var(--neu-bg, #e0e5ec);
+  box-shadow:
+    8px 8px 16px #b8bac0,
+    -8px -8px 16px #ffffff;
+  border-radius: 1.5rem;
+}
+
+.neumorphic-input {
+  background: var(--neu-bg, #e0e5ec);
+  box-shadow:
+    inset 2px 2px 6px #b8bac0,
+    inset -2px -2px 6px #ffffff;
+  border-radius: 1rem;
+  border: none;
+}
+
+
+
+
+/* =========================
+   src/main.tsx
+   ========================= */
+import React from "react";
+import ReactDOM from "react-dom/client";
+import "./index.css";
+import App from "./App";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+
+
+
+/* =========================
+   src/App.tsx
+   ========================= */
+import { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/login" />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route
+          path="/dashboard"
+          element={
+            <Suspense fallback={<div>Loading...</div>}>
+              <Dashboard />
+            </Suspense>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+
+
+
+/* =========================
+   src/types/user.ts
+   ========================= */
+export type UserType = "admin" | "user";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  type: UserType;
+}
+
+
+
+
+/* =========================
+   src/utils/auth.ts
+   ========================= */
+import { User } from "../types/user";
+
+const USERS_KEY = "users";
+const SESSION_KEY = "sessionUser";
+
+export function getUsers(): User[] {
+  return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+}
+
+export function saveUser(user: User) {
+  const users = getUsers();
+  users.push(user);
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+export function findUser(email: string): User | undefined {
+  return getUsers().find((u) => u.email === email);
+}
+
+export function setSessionUser(user: User) {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+}
+
+export function getSessionUser(): User | null {
+  const data = sessionStorage.getItem(SESSION_KEY);
+  return data ? JSON.parse(data) : null;
+}
+
+export function clearSessionUser() {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
+
+
+
+/* =========================
+   src/pages/Login.tsx
+   ========================= */
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { findUser, setSessionUser } from "../utils/auth";
+
+export default function Login() {
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = findUser(form.email);
+    if (!user || user.password !== form.password) {
+      setError("Invalid credentials.");
+      return;
+    }
+    setSessionUser(user);
+    navigate("/dashboard");
+  };
+
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-2">
+      <form className="neumorphic w-full max-w-md p-10 flex flex-col gap-6 shadow-xl" onSubmit={handleSubmit}>
+        <h2 className="text-3xl font-extrabold text-indigo-700 mb-2 text-center tracking-tight">Login</h2>
+        {error && <div className="text-red-500 mb-2 text-center font-medium">{error}</div>}
+        <input
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 placeholder-gray-400"
+          name="email"
+          placeholder="Email"
+          value={form.email}
+          onChange={handleChange}
+          type="email"
+        />
+        <input
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 placeholder-gray-400"
+          name="password"
+          placeholder="Password"
+          value={form.password}
+          onChange={handleChange}
+          type="password"
+        />
+        <button
+          className="w-full bg-indigo-600 hover:bg-indigo-700 transition text-white p-3 rounded-lg font-semibold shadow"
+          type="submit"
+        >
+          Login
+        </button>
+        <div className="mt-2 text-sm text-center">
+          Don't have an account? <a href="/signup" className="text-indigo-600 hover:underline font-medium">Sign Up</a>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+
+
+
+/* =========================
+   src/pages/Signup.tsx
+   ========================= */
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { saveUser, findUser } from "../utils/auth";
+import { UserType } from "../types/user";
+import { v4 as uuidv4 } from "uuid";
+
+export default function Signup() {
+  const [form, setForm] = useState({ name: "", email: "", password: "", type: "user" as UserType });
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name || !form.email || !form.password) {
+      setError("All fields are required.");
+      return;
+    }
+    if (findUser(form.email)) {
+      setError("User already exists.");
+      return;
+    }
+    saveUser({ ...form, id: uuidv4() });
+    navigate("/login");
+  };
+
+  return (
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-2">
+      <form className="neumorphic w-full max-w-md p-10 flex flex-col gap-6 shadow-xl" onSubmit={handleSubmit}>
+        <h2 className="text-3xl font-extrabold text-indigo-700 mb-2 text-center tracking-tight">Sign Up</h2>
+        {error && <div className="text-red-500 mb-2 text-center font-medium">{error}</div>}
+        <input
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 placeholder-gray-400"
+          name="name"
+          placeholder="Name"
+          value={form.name}
+          onChange={handleChange}
+        />
+        <input
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 placeholder-gray-400"
+          name="email"
+          placeholder="Email"
+          value={form.email}
+          onChange={handleChange}
+          type="email"
+        />
+        <input
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 placeholder-gray-400"
+          name="password"
+          placeholder="Password"
+          value={form.password}
+          onChange={handleChange}
+          type="password"
+        />
+        <select
+          className="neumorphic-input w-full p-3 focus:outline-none focus:ring-2 focus:ring-indigo-400 transition text-gray-700 bg-white"
+          name="type"
+          value={form.type}
+          onChange={handleChange}
+        >
+          <option value="user">User</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button
+          className="w-full bg-indigo-600 hover:bg-indigo-700 transition text-white p-3 rounded-lg font-semibold shadow"
+          type="submit"
+        >
+          Sign Up
+        </button>
+        <div className="mt-2 text-sm text-center">
+          Already have an account? <a href="/login" className="text-indigo-600 hover:underline font-medium">Login</a>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+
+
+
+/* =========================
+   src/pages/Dashboard.tsx
+   ========================= */
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { getSessionUser, getUsers, clearSessionUser } from "../utils/auth";
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const sessionUser = getSessionUser();
+  const users = getUsers();
+
+  useEffect(() => {
+    if (!sessionUser) {
+      navigate("/login");
+    }
+  }, [sessionUser, navigate]);
+
+  const handleLogout = () => {
+    clearSessionUser();
+    navigate("/login");
+  };
+
+  if (!sessionUser) return null;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-2 sm:p-6 flex flex-col items-center">
+      <div className="w-full max-w-3xl">
+        <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+          <h1 className="text-3xl font-extrabold text-indigo-700 tracking-tight">Dashboard</h1>
+          <button
+            onClick={handleLogout}
+            className="bg-indigo-600 hover:bg-indigo-700 transition text-white px-6 py-2 rounded-lg font-semibold shadow"
+          >
+            Logout
+          </button>
+        </div>
+        <div className="neumorphic p-6 sm:p-10 overflow-x-auto mb-6">
+          <h2 className="text-2xl font-bold mb-4 text-gray-800">Registered Users</h2>
+          <table className="min-w-full divide-y divide-gray-200 bg-transparent">
+            <thead>
+              <tr>
+                <th className="py-3 px-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Name</th>
+                <th className="py-3 px-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Email</th>
+                <th className="py-3 px-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Type</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {users.map((u) => (
+                <tr key={u.id} className="hover:bg-indigo-50 transition">
+                  <td className="py-3 px-4 whitespace-nowrap">{u.name}</td>
+                  <td className="py-3 px-4 whitespace-nowrap">{u.email}</td>
+                  <td className="py-3 px-4 whitespace-nowrap capitalize">
+                    <span className={
+                      u.type === "admin"
+                        ? "bg-indigo-100 text-indigo-700 px-2 py-1 rounded-full text-xs font-semibold"
+                        : "bg-gray-100 text-gray-700 px-2 py-1 rounded-full text-xs font-semibold"
+                    }>
+                      {u.type}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="neumorphic mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-gray-700 rounded-xl shadow p-4">
+          <span className="text-base">Logged in as:</span>
+          <span className="font-bold text-indigo-700 text-lg">{sessionUser.name} <span className="text-xs font-normal text-gray-500">({sessionUser.type})</span></span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+
+
+/* =========================
+   src/types/user.ts
+   ========================= */
+export type UserType = "admin" | "user";
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  type: UserType;
+}
+
+
+
+
+/* =========================
+   src/utils/auth.ts
+   ========================= */
+import { User } from "../types/user";
+
+const USERS_KEY = "users";
+const SESSION_KEY = "sessionUser";
+
+export function getUsers(): User[] {
+  return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+}
+
+export function saveUser(user: User) {
+  const users = getUsers();
+  users.push(user);
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+export function findUser(email: string): User | undefined {
+  return getUsers().find((u) => u.email === email);
+}
+
+export function setSessionUser(user: User) {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(user));
+}
+
+export function getSessionUser(): User | null {
+  const data = sessionStorage.getItem(SESSION_KEY);
+  return data ? JSON.parse(data) : null;
+}
+
+export function clearSessionUser() {
+  sessionStorage.removeItem(SESSION_KEY);
+} 

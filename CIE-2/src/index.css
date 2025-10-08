@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Neumorphism custom utilities */
+.neumorphic {
+  background: var(--neu-bg, #e0e5ec);
+  box-shadow:
+    8px 8px 16px #b8bac0,
+    -8px -8px 16px #ffffff;
+  border-radius: 1.5rem;
+}
+
+.neumorphic-input {
+  background: var(--neu-bg, #e0e5ec);
+  box-shadow:
+    inset 2px 2px 6px #b8bac0,
+    inset -2px -2px 6px #ffffff;
+  border-radius: 1rem;
+  border: none;
+} 
